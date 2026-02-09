@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 min-h-screen;
+  }
+}
+
+@layer components {
+  .glass-card {
+    @apply bg-white/80 backdrop-blur-lg border border-white/20 shadow-xl rounded-2xl;
+  }
+
+  .btn-primary {
+    @apply bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-3 rounded-lg font-semibold hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5;
+  }
+
+  .btn-secondary {
+    @apply bg-white text-gray-700 px-6 py-3 rounded-lg font-semibold border-2 border-gray-200 hover:border-gray-300 transition-all duration-200 hover:shadow-md;
+  }
+
+  .input-field {
+    @apply w-full px-4 py-3 rounded-lg border-2 border-gray-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none transition-all duration-200;
+  }
+
+  .heatmap-cell {
+    @apply w-4 h-4 rounded-sm transition-all duration-200 cursor-pointer hover:ring-2 hover:ring-blue-400;
+  }
+
+  .difficulty-easy {
+    @apply text-green-600 bg-green-50 px-2 py-1 rounded-md text-xs font-semibold;
+  }
+
+  .difficulty-medium {
+    @apply text-yellow-600 bg-yellow-50 px-2 py-1 rounded-md text-xs font-semibold;
+  }
+
+  .difficulty-hard {
+    @apply text-red-600 bg-red-50 px-2 py-1 rounded-md text-xs font-semibold;
+  }
+}
