@@ -53,10 +53,29 @@ const UserSchema = new mongoose.Schema(
                     default: 4,
                     min: 0,
                 },
+                leetcode_target: {
+                    type: Number,
+                    default: 3,
+                    min: 0,
+                },
+                codeforces_target: {
+                    type: Number,
+                    default: 2,
+                    min: 0,
+                },
                 revision_target: {
                     type: Number,
                     default: 30,
                     min: 0,
+                },
+                changes_count: {
+                    type: Number,
+                    default: 0,
+                    min: 0,
+                },
+                last_changed_at: {
+                    type: Date,
+                    default: Date.now,
                 },
             },
         ],

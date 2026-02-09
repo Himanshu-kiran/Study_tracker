@@ -154,10 +154,16 @@ export default function DashboardPage() {
             const updatedGoals = goals ? [...goals] : [];
             const existingIndex = updatedGoals.findIndex(g => g.month === currentMonth);
 
+            const isFirstTime = existingIndex < 0;
+            const existingGoal = existingIndex >= 0 ? updatedGoals[existingIndex] : {};
+
             const newGoal = {
                 month: currentMonth,
-                ...(existingIndex >= 0 ? updatedGoals[existingIndex] : {}),
+                ...existingGoal,
                 ...goalData,
+                // Increment changes_count (but not on first-time setup)
+                changes_count: isFirstTime ? 0 : (existingGoal.changes_count || 0) + 1,
+                last_changed_at: new Date(),
             };
 
             if (existingIndex >= 0) {

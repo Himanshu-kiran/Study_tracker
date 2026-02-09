@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Target, X } from 'lucide-react';
 
@@ -9,7 +9,26 @@ export default function PracticeGoalModal({ isOpen, onClose, onSave, currentGoal
     const [codeforcesTarget, setCodeforcesTarget] = useState(currentGoal?.codeforces_target || 2);
     const [isSaving, setIsSaving] = useState(false);
 
+    // Update state when currentGoal changes
+    useEffect(() => {
+        if (isOpen) {
+            setLeetcodeTarget(currentGoal?.leetcode_target || 3);
+            setCodeforcesTarget(currentGoal?.codeforces_target || 2);
+        }
+    }, [isOpen, currentGoal]);
+
+    // Calculate remaining changes
+    const changesCount = currentGoal?.changes_count || 0;
+    const remainingChanges = Math.max(0, 3 - changesCount);
+    // Allow first-time setup (when no goal exists) or if changes remaining
+    const canChange = remainingChanges > 0 || !currentGoal;
+
     const handleSave = async () => {
+        if (!canChange) {
+            alert('You have reached the maximum number of goal changes for this month (3).');
+            return;
+        }
+
         setIsSaving(true);
         try {
             const totalDailyTarget = leetcodeTarget + codeforcesTarget;
@@ -108,8 +127,8 @@ export default function PracticeGoalModal({ isOpen, onClose, onSave, currentGoal
                     </button>
                     <button
                         onClick={handleSave}
-                        disabled={isSaving}
-                        className="btn-primary flex-1"
+                        disabled={isSaving || !canChange}
+                        className="btn-primary flex-1 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         {isSaving ? 'Saving...' : 'Save'}
                     </button>

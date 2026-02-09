@@ -49,6 +49,30 @@ export async function POST(request) {
                     { status: 400 }
                 );
             }
+
+            // Validate leetcode_target if provided
+            if (goal.leetcode_target !== undefined && goal.leetcode_target < 0) {
+                return NextResponse.json(
+                    { error: 'leetcode_target must be a non-negative number' },
+                    { status: 400 }
+                );
+            }
+
+            // Validate codeforces_target if provided
+            if (goal.codeforces_target !== undefined && goal.codeforces_target < 0) {
+                return NextResponse.json(
+                    { error: 'codeforces_target must be a non-negative number' },
+                    { status: 400 }
+                );
+            }
+
+            // Validate changes_count if provided
+            if (goal.changes_count !== undefined && goal.changes_count < 0) {
+                return NextResponse.json(
+                    { error: 'changes_count must be a non-negative number' },
+                    { status: 400 }
+                );
+            }
         }
 
         await connectDB();
