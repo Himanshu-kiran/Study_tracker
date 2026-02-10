@@ -35,7 +35,7 @@ export default function StatCard({ title, current, target, type, icon: Icon, onS
             <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className={`glass-card p-6 bg-gradient-to-br ${colors.bg} border ${colors.border}`}
+                className={`glass-card p-4 md:p-6 bg-gradient-to-br ${colors.bg} border ${colors.border}`}
             >
                 <div className="flex items-center gap-2 mb-4">
                     <Icon className={`w-5 h-5 ${colors.text}`} />
@@ -59,7 +59,7 @@ export default function StatCard({ title, current, target, type, icon: Icon, onS
         <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className={`glass-card p-6 bg-gradient-to-br ${colors.bg} border ${colors.border}`}
+            className={`glass-card p-4 md:p-6 bg-gradient-to-br ${colors.bg} border ${colors.border}`}
         >
             <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
@@ -97,7 +97,7 @@ export default function StatCard({ title, current, target, type, icon: Icon, onS
                 />
             </div>
 
-            
+
             {/* Percentage */}
             <div className="text-right">
                 <span className={`text-sm font-semibold ${colors.text}`}>{percentage}%</span>

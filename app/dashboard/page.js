@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { LogOut, RefreshCw, Loader2, Target, BookOpen, ListTodo, Settings } from 'lucide-react';
+import { LogOut, Loader2, Target, BookOpen, ListTodo, User } from 'lucide-react';
 import Link from 'next/link';
 import { signOut } from 'next-auth/react';
 import WelcomeWarrior from '@/components/WelcomeWarrior';
@@ -128,20 +128,25 @@ export default function DashboardPage() {
         }
     }, [status, router]);
 
-    // Sync stats from external platforms
-    const handleSync = async () => {
-        setIsSyncing(true);
-        try {
-            await axios.get('/api/stats/sync');
-            mutateStats();
-            alert('Stats synced successfully!');
-        } catch (error) {
-            console.error('Sync failed:', error);
-            alert('Failed to sync stats. Please check your platform handles.');
-        } finally {
-            setIsSyncing(false);
-        }
-    };
+    // Auto-sync stats on load
+    useEffect(() => {
+        const syncStats = async () => {
+            if (status === 'authenticated' && !isSyncing) {
+                setIsSyncing(true);
+                try {
+                    await axios.get('/api/stats/sync');
+                    mutateStats();
+                } catch (error) {
+                    console.error('Auto-sync failed:', error);
+                    // Silently fail for auto-sync to avoid annoying alerts on every load
+                } finally {
+                    setIsSyncing(false);
+                }
+            }
+        };
+
+        syncStats();
+    }, [status]); // Run when session status changes to authenticated
 
     // Handle logout
     const handleLogout = () => {
@@ -257,21 +262,12 @@ export default function DashboardPage() {
                             </div>
 
                             <div className="flex items-center gap-3">
-                                <button
-                                    onClick={handleSync}
-                                    disabled={isSyncing}
-                                    className="btn-secondary flex items-center gap-2"
-                                >
-                                    <RefreshCw className={`w-5 h-5 ${isSyncing ? 'animate-spin' : ''}`} />
-                                    {isSyncing ? 'Syncing...' : 'Sync Stats'}
-                                </button>
-
                                 <Link
                                     href="/settings"
                                     className="btn-secondary flex items-center gap-2"
                                 >
-                                    <Settings className="w-5 h-5" />
-                                    Settings
+                                    <User className="w-5 h-5" />
+                                    Profile
                                 </Link>
 
                                 <button
@@ -326,7 +322,7 @@ export default function DashboardPage() {
                             initial={{ opacity: 0, x: -20 }}
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ delay: 0.2 }}
-                            className="h-[700px]"
+                            className="h-[500px] md:h-[700px]"
                         >
                             <DailyProblemFeed stats={stats} onUpdate={mutateStats} />
                         </motion.div>
