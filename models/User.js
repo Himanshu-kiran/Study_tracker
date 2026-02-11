@@ -77,6 +77,21 @@ const UserSchema = new mongoose.Schema(
                     type: Date,
                     default: Date.now,
                 },
+                revision_changes_count: {
+                    type: Number,
+                    default: 0,
+                    min: 0,
+                },
+                revision_last_changed_at: {
+                    type: Date,
+                    default: Date.now,
+                },
+                goal_history: [
+                    {
+                        effective_from: { type: Date, required: true },
+                        daily_solve_target: { type: Number, required: true },
+                    },
+                ],
             },
         ],
         monthly_focus_list: [
@@ -98,7 +113,6 @@ const UserSchema = new mongoose.Schema(
     }
 );
 
-// Index for faster email lookups
-UserSchema.index({ email: 1 });
+// Index handled by unique: true constraint
 
 export default mongoose.models.User || mongoose.model('User', UserSchema);

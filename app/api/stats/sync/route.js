@@ -7,9 +7,7 @@ import DailyStat from '@/models/DailyStat';
 import {
     fetchLeetCodeSubmissions,
     fetchCodeforcesSubmissions,
-    filterSubmissionsByDate,
 } from '@/lib/externalAPIs';
-import { getISTStartOfDay } from '@/lib/dateUtils';
 
 export async function GET(request) {
     try {
@@ -49,55 +47,79 @@ export async function GET(request) {
             codeforcesPromise,
         ]);
 
+        console.log(`Sync: LC count=${leetcodeSubmissions.length}, CF count=${codeforcesSubmissions.length}`);
+
         // Combine all submissions
         const allSubmissions = [...leetcodeSubmissions, ...codeforcesSubmissions];
 
-        // Filter for today's submissions (IST)
-        const today = getISTStartOfDay();
-        const todaySubmissions = filterSubmissionsByDate(allSubmissions, today);
+        // Group submissions by IST Date (YYYY-MM-DD)
+        const submissionsByDate = {};
+        const istOffset = 5.5 * 60 * 60 * 1000;
 
-        // Remove duplicates based on external_id
-        const uniqueSubmissions = Array.from(
-            new Map(todaySubmissions.map((item) => [item.external_id, item])).values()
-        );
+        allSubmissions.forEach((sub) => {
+            const date = new Date(sub.timestamp + istOffset);
+            const year = date.getUTCFullYear();
+            const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+            const day = String(date.getUTCDate()).padStart(2, '0');
+            const dateStr = `${year}-${month}-${day}`;
 
-        // Prepare problems for upsert
-        const solvedProblems = uniqueSubmissions.map((sub) => ({
-            external_id: sub.external_id,
-            title: sub.title,
-            url: sub.url,
-            platform: sub.platform,
-            difficulty: sub.difficulty,
-            is_starred: false, // Default to not starred
-            solved_at: new Date(sub.timestamp),
-        }));
-
-        // Upsert DailyStat for today
-        const dailyStat = await DailyStat.findOneAndUpdate(
-            {
-                userId: user._id,
-                date: today,
-            },
-            {
-                $set: {
-                    solved_problems: solvedProblems,
-                    is_goal_met: false, // Will be calculated based on monthly goals
-                },
-            },
-            {
-                upsert: true,
-                new: true,
-                setDefaultsOnInsert: true,
+            if (!submissionsByDate[dateStr]) {
+                submissionsByDate[dateStr] = [];
             }
-        );
+            submissionsByDate[dateStr].push(sub);
+        });
+
+        // Upsert DailyStat for EACH date found
+        const updatePromises = Object.entries(submissionsByDate).map(async ([dateStr, subs]) => {
+            const uniqueSubmissions = Array.from(
+                new Map(subs.map((item) => [item.external_id, item])).values()
+            );
+
+            const solvedProblems = uniqueSubmissions.map((sub) => ({
+                external_id: sub.external_id,
+                title: sub.title,
+                url: sub.url,
+                platform: sub.platform,
+                difficulty: sub.difficulty,
+                is_starred: false,
+                solved_at: new Date(sub.timestamp),
+            }));
+
+            // Construct the IST start of day for this specific date
+            const [year, month, day] = dateStr.split('-').map(Number);
+            // Create UTC date that represents IST 00:00:00
+            // e.g. 2023-10-10 00:00:00 IST is 2023-10-09 18:30:00 UTC
+            const istDate = new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
+            const statDate = new Date(istDate.getTime() - istOffset);
+
+            return DailyStat.findOneAndUpdate(
+                {
+                    userId: user._id,
+                    date: statDate,
+                },
+                {
+                    $set: {
+                        solved_problems: solvedProblems,
+                        is_goal_met: false, // Re-evaluated later if needed
+                    },
+                },
+                {
+                    upsert: true,
+                    new: true,
+                    setDefaultsOnInsert: true,
+                }
+            );
+        });
+
+        const results = await Promise.all(updatePromises);
+        const totalSynced = results.reduce((sum, res) => sum + (res?.solved_problems?.length || 0), 0);
 
         return NextResponse.json({
             success: true,
             message: 'Stats synced successfully',
             data: {
-                total_synced: solvedProblems.length,
-                date: today,
-                problems: dailyStat.solved_problems,
+                total_synced: totalSynced,
+                days_updated: results.length,
             },
         });
     } catch (error) {

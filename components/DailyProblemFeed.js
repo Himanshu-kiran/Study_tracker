@@ -1,12 +1,17 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Code2, ExternalLink, Star } from 'lucide-react';
+import { Code2, ExternalLink, Star, ChevronLeft, ChevronRight } from 'lucide-react';
 import { format, parseISO, isToday, isYesterday } from 'date-fns';
 import axios from 'axios';
 
+const DAYS_PER_PAGE = 7;
+
 export default function DailyProblemFeed({ stats, onUpdate }) {
+    const [filter, setFilter] = useState('all'); // 'all' or 'starred'
+    const [currentPage, setCurrentPage] = useState(1);
+
     // Group problems by date
     const groupedByDate = useMemo(() => {
         if (!stats || stats.length === 0) return [];
@@ -15,14 +20,22 @@ export default function DailyProblemFeed({ stats, onUpdate }) {
 
         stats.forEach(stat => {
             if (stat.solved_problems && stat.solved_problems.length > 0) {
-                const dateStr = stat.date;
-                if (!groups[dateStr]) {
-                    groups[dateStr] = {
-                        date: dateStr,
-                        problems: [],
-                    };
+                // Filter problems if needed
+                const problems = filter === 'starred'
+                    ? stat.solved_problems.filter(p => p.is_starred)
+                    : stat.solved_problems;
+
+                if (problems.length > 0) {
+                    const dateStr = stat.date;
+                    if (!groups[dateStr]) {
+                        groups[dateStr] = {
+                            date: dateStr,
+                            statId: stat._id,
+                            problems: [],
+                        };
+                    }
+                    groups[dateStr].problems.push(...problems);
                 }
-                groups[dateStr].problems.push(...stat.solved_problems);
             }
         });
 
@@ -30,7 +43,20 @@ export default function DailyProblemFeed({ stats, onUpdate }) {
         return Object.values(groups).sort((a, b) =>
             new Date(b.date) - new Date(a.date)
         );
-    }, [stats]);
+    }, [stats, filter]);
+
+    // Pagination
+    const totalPages = Math.max(1, Math.ceil(groupedByDate.length / DAYS_PER_PAGE));
+    const paginatedGroups = useMemo(() => {
+        const start = (currentPage - 1) * DAYS_PER_PAGE;
+        return groupedByDate.slice(start, start + DAYS_PER_PAGE);
+    }, [groupedByDate, currentPage]);
+
+    // Reset page when filter changes
+    const handleFilterChange = (newFilter) => {
+        setFilter(newFilter);
+        setCurrentPage(1);
+    };
 
     const formatDateLabel = (dateStr) => {
         const date = parseISO(dateStr);
@@ -39,15 +65,15 @@ export default function DailyProblemFeed({ stats, onUpdate }) {
         return format(date, 'MMM d, yyyy');
     };
 
-    const handleStarToggle = async (date, external_id) => {
+    const handleStarToggle = async (external_id) => {
         try {
-            await axios.post('/api/problems/star', {
-                date,
-                external_id,
-            });
+            const res = await axios.post('/api/problems/star', { external_id });
+            console.log('Star toggle response:', res.data);
             onUpdate();
         } catch (error) {
-            console.error('Failed to toggle star:', error);
+            const serverMsg = error.response?.data?.error || error.response?.data?.details || error.message;
+            console.error('Failed to toggle star:', serverMsg, error);
+            alert(`Star error: ${serverMsg}`);
         }
     };
 
@@ -69,7 +95,20 @@ export default function DailyProblemFeed({ stats, onUpdate }) {
         return <span className={classes[difficulty] || 'text-gray-600 text-xs'}>{difficulty}</span>;
     };
 
-    if (groupedByDate.length === 0) {
+    // Generate page numbers to show (max 5 pages visible at a time)
+    const getPageNumbers = () => {
+        const pages = [];
+        let startPage = Math.max(1, currentPage - 2);
+        let endPage = Math.min(totalPages, startPage + 4);
+        startPage = Math.max(1, endPage - 4);
+
+        for (let i = startPage; i <= endPage; i++) {
+            pages.push(i);
+        }
+        return pages;
+    };
+
+    if (groupedByDate.length === 0 && filter === 'all') {
         return (
             <div className="glass-card p-6 h-full flex items-center justify-center">
                 <div className="text-center text-gray-500">
@@ -82,11 +121,46 @@ export default function DailyProblemFeed({ stats, onUpdate }) {
     }
 
     return (
-        <div className="glass-card p-6 h-full overflow-y-auto">
-            <h2 className="text-xl font-bold text-gray-800 mb-4">Problem Timeline</h2>
+        <div className="glass-card p-6 h-full flex flex-col">
+            <div className="flex items-center justify-between mb-6">
+                <h2 className="text-xl font-bold text-gray-800">Problem Timeline</h2>
 
-            <div className="space-y-6">
-                {groupedByDate.map((group, groupIndex) => (
+                {/* Filter Toggle */}
+                <div className="flex bg-gray-100 p-1 rounded-lg">
+                    <button
+                        onClick={() => handleFilterChange('all')}
+                        className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${filter === 'all'
+                            ? 'bg-white text-blue-600 shadow-sm'
+                            : 'text-gray-500 hover:text-gray-700'
+                            }`}
+                    >
+                        All
+                    </button>
+                    <button
+                        onClick={() => handleFilterChange('starred')}
+                        className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${filter === 'starred'
+                            ? 'bg-white text-yellow-500 shadow-sm'
+                            : 'text-gray-500 hover:text-gray-700'
+                            }`}
+                    >
+                        <div className="flex items-center gap-1">
+                            <Star className="w-3 h-3 fill-current" />
+                            Starred
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            {groupedByDate.length === 0 && filter === 'starred' && (
+                <div className="text-center text-gray-500 py-10">
+                    <Star className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                    <p>No starred problems yet</p>
+                </div>
+            )}
+
+            {/* Scrollable content area */}
+            <div className="flex-1 overflow-y-auto space-y-6">
+                {paginatedGroups.map((group, groupIndex) => (
                     <motion.div
                         key={group.date}
                         initial={{ opacity: 0, y: 20 }}
@@ -138,7 +212,7 @@ export default function DailyProblemFeed({ stats, onUpdate }) {
 
                                     {/* Star Button */}
                                     <button
-                                        onClick={() => handleStarToggle(group.date, problem.external_id)}
+                                        onClick={() => handleStarToggle(problem.external_id)}
                                         className="flex-shrink-0 p-2 hover:bg-yellow-50 rounded transition-colors"
                                     >
                                         <Star
@@ -154,6 +228,40 @@ export default function DailyProblemFeed({ stats, onUpdate }) {
                     </motion.div>
                 ))}
             </div>
+
+            {/* Pagination Controls */}
+            {totalPages > 1 && (
+                <div className="flex items-center justify-center gap-1 pt-4 mt-4 border-t border-gray-200">
+                    <button
+                        onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                        disabled={currentPage === 1}
+                        className="p-1.5 rounded-lg hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                    >
+                        <ChevronLeft className="w-4 h-4 text-gray-600" />
+                    </button>
+
+                    {getPageNumbers().map(page => (
+                        <button
+                            key={page}
+                            onClick={() => setCurrentPage(page)}
+                            className={`w-8 h-8 text-sm font-medium rounded-lg transition-all ${currentPage === page
+                                    ? 'bg-blue-600 text-white shadow-sm'
+                                    : 'text-gray-600 hover:bg-gray-100'
+                                }`}
+                        >
+                            {page}
+                        </button>
+                    ))}
+
+                    <button
+                        onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                        disabled={currentPage === totalPages}
+                        className="p-1.5 rounded-lg hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                    >
+                        <ChevronRight className="w-4 h-4 text-gray-600" />
+                    </button>
+                </div>
+            )}
         </div>
     );
 }

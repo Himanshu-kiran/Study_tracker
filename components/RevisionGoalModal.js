@@ -5,10 +5,20 @@ import { motion } from 'framer-motion';
 import { BookOpen, X } from 'lucide-react';
 
 export default function RevisionGoalModal({ isOpen, onClose, onSave, currentGoal }) {
-    const [revisionTarget, setRevisionTarget] = useState(currentGoal?.revision_target || 10);
+    const [revisionTarget, setRevisionTarget] = useState(currentGoal?.revision_target || 30);
     const [isSaving, setIsSaving] = useState(false);
 
+    // Calculate remaining changes
+    const changesCount = currentGoal?.revision_changes_count || 0;
+    const remainingChanges = Math.max(0, 2 - changesCount);
+    const canChange = remainingChanges > 0 || !currentGoal?.revision_changes_count;
+
     const handleSave = async () => {
+        if (!canChange) {
+            alert('You have reached the maximum number of revision goal changes for this month (2).');
+            return;
+        }
+
         setIsSaving(true);
         try {
             await onSave({
@@ -36,7 +46,12 @@ export default function RevisionGoalModal({ isOpen, onClose, onSave, currentGoal
                 <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-2">
                         <BookOpen className="w-6 h-6 text-purple-600" />
-                        <h2 className="text-2xl font-bold text-gray-800">Revision Goal</h2>
+                        <div>
+                            <h2 className="text-2xl font-bold text-gray-800">Revision Goal</h2>
+                            <p className="text-xs text-gray-500 font-medium">
+                                Changes remaining this month: <span className={remainingChanges === 0 ? 'text-red-500' : 'text-green-600'}>{remainingChanges}/2</span>
+                            </p>
+                        </div>
                     </div>
                     <button
                         onClick={onClose}
@@ -50,6 +65,17 @@ export default function RevisionGoalModal({ isOpen, onClose, onSave, currentGoal
                     Set your monthly revision target
                 </p>
 
+                {/* Warning message if low on changes */}
+                {remainingChanges <= 1 && (
+                    <div className={`mb-4 p-3 rounded-lg text-sm border ${remainingChanges === 0
+                            ? 'bg-red-50 text-red-700 border-red-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                        }`}>
+                        <strong>Warning:</strong> You can only change this goal <strong>2 times</strong> per month.
+                        {remainingChanges === 0 ? ' You have used all your changes.' : ' You have 1 change left.'}
+                    </div>
+                )}
+
                 {/* Revision Target Input */}
                 <div className="mb-6">
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -58,6 +84,8 @@ export default function RevisionGoalModal({ isOpen, onClose, onSave, currentGoal
                     <input
                         type="number"
                         value={revisionTarget}
+
+
                         onChange={(e) => setRevisionTarget(parseInt(e.target.value) || 0)}
                         min="0"
                         max="100"

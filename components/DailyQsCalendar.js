@@ -6,12 +6,26 @@ import { Calendar } from 'lucide-react';
 import { getDaysInMonth, getDate } from 'date-fns';
 import { getISTDate, formatDateIST } from '@/lib/dateUtils.client';
 
-export default function DailyQsCalendar({ stats, dailyGoal }) {
+export default function DailyQsCalendar({ stats, dailyGoal, goalHistory = [] }) {
     const now = getISTDate();
     const daysInMonth = getDaysInMonth(now);
     const currentDay = getDate(now);
     const currentMonth = now.getMonth();
     const currentYear = now.getFullYear();
+
+    // Helper: find the active goal for a given date
+    const getGoalForDate = (date) => {
+        if (!goalHistory || goalHistory.length === 0) return dailyGoal || 0;
+
+        // Sort history by effective_from descending
+        const sorted = [...goalHistory]
+            .map(h => ({ ...h, effective_from: new Date(h.effective_from) }))
+            .sort((a, b) => b.effective_from - a.effective_from);
+
+        // Find the most recent entry that is on or before this date
+        const applicable = sorted.find(h => h.effective_from <= date);
+        return applicable ? applicable.daily_solve_target : 0;
+    };
 
     // Create array of days in current month
     const days = useMemo(() => {
@@ -23,19 +37,23 @@ export default function DailyQsCalendar({ stats, dailyGoal }) {
             // Find stat for this day
             const dayStat = stats?.find(s => formatDateIST(s.date) === dateStr);
             const problemCount = dayStat?.solved_problems?.length || 0;
-            const goalMet = problemCount >= (dailyGoal || 1);
+
+            // Use the goal that was active on THIS specific day
+            const activeGoal = getGoalForDate(date);
+            const goalMet = activeGoal > 0 && problemCount >= activeGoal;
 
             result.push({
                 day,
                 date: dateStr,
                 goalMet,
                 problemCount,
+                activeGoal,
                 isToday: day === currentDay,
                 isFuture: day > currentDay,
             });
         }
         return result;
-    }, [stats, daysInMonth, currentDay, currentMonth, currentYear, dailyGoal]);
+    }, [stats, daysInMonth, currentDay, currentMonth, currentYear, dailyGoal, goalHistory]);
 
     return (
         <div className="glass-card p-4 h-full flex flex-col">
@@ -86,7 +104,7 @@ export default function DailyQsCalendar({ stats, dailyGoal }) {
                                 }
                                 ${dayData.isToday ? 'ring-2 ring-blue-500 ring-offset-1' : ''}
                             `}
-                            title={`${dayData.day}: ${dayData.problemCount} problems`}
+                            title={`${dayData.day}: ${dayData.problemCount} problems (goal: ${dayData.activeGoal})`}
                         >
                             {dayData.problemCount}
                         </div>

@@ -75,6 +75,14 @@ export default function PracticeGoalModal({ isOpen, onClose, onSave, currentGoal
                     Set your daily problem-solving targets
                 </p>
 
+                {/* Warning message */}
+                <div className="mb-4 p-3 rounded-lg text-sm border bg-amber-50 text-amber-700 border-amber-200">
+                    <strong>Note:</strong> You can only change practice goals <strong>3 times</strong> per month.
+                    <span className="block mt-1 text-xs font-semibold">
+                        Changes remaining: {remainingChanges}/3
+                    </span>
+                </div>
+
                 {/* Platform-Specific Targets */}
                 <div className="space-y-4 mb-6">
                     {/* LeetCode Target */}

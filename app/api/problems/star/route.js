@@ -6,7 +6,6 @@ import DailyStat from '@/models/DailyStat';
 
 export async function POST(request) {
     try {
-        // Check authentication
         const session = await getServerSession(authOptions);
 
         if (!session || !session.user) {
@@ -14,26 +13,27 @@ export async function POST(request) {
         }
 
         const body = await request.json();
-        const { date, external_id } = body;
+        const { external_id } = body;
 
-        if (!date || !external_id) {
+        if (!external_id) {
             return NextResponse.json(
-                { error: 'Date and external_id are required' },
+                { error: 'external_id is required' },
                 { status: 400 }
             );
         }
 
         await connectDB();
 
-        // Find the DailyStat for the given date
+        // Find the DailyStat that contains this problem for this user
         const dailyStat = await DailyStat.findOne({
             userId: session.user.id,
-            date: new Date(date),
+            'solved_problems.external_id': external_id,
         });
 
         if (!dailyStat) {
+            console.log('STAR API: No DailyStat found containing problem:', external_id);
             return NextResponse.json(
-                { error: 'No stats found for this date' },
+                { error: 'Problem not found in any stats' },
                 { status: 404 }
             );
         }
@@ -45,7 +45,7 @@ export async function POST(request) {
 
         if (problemIndex === -1) {
             return NextResponse.json(
-                { error: 'Problem not found in this day\'s stats' },
+                { error: 'Problem not found' },
                 { status: 404 }
             );
         }
@@ -55,6 +55,8 @@ export async function POST(request) {
             !dailyStat.solved_problems[problemIndex].is_starred;
 
         await dailyStat.save();
+
+        console.log(`STAR API: Toggled ${external_id} -> is_starred: ${dailyStat.solved_problems[problemIndex].is_starred}`);
 
         return NextResponse.json({
             success: true,

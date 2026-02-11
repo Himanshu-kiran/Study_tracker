@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { LogOut, Loader2, Target, BookOpen, ListTodo, User } from 'lucide-react';
+import { LogOut, Loader2, Target, BookOpen, ListTodo, User, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { signOut } from 'next-auth/react';
 import WelcomeWarrior from '@/components/WelcomeWarrior';
@@ -16,7 +16,7 @@ import RevisionCalendarGrid from '@/components/RevisionCalendarGrid';
 import PracticeGoalModal from '@/components/PracticeGoalModal';
 import RevisionGoalModal from '@/components/RevisionGoalModal';
 import MonthlyListScratchpad from '@/components/MonthlyListScratchpad';
-import { useDailyStats, useRevisionHistory, useMonthlyGoals } from '@/hooks/useAPI';
+import { useDailyStats, useRevisionHistory, useMonthlyGoals, useProfile } from '@/hooks/useAPI';
 import { getCurrentMonthIST, formatDateIST, getISTDate } from '@/lib/dateUtils.client';
 import { getDaysInMonth, getDate } from 'date-fns';
 import axios from 'axios';
@@ -25,16 +25,26 @@ export default function DashboardPage() {
     const { data: session, status } = useSession();
     const router = useRouter();
 
-    // Date range for last 90 days
+    // Fetch user profile (for createdAt / joining month)
+    const { profile } = useProfile();
+
+    // Date range: from start of user's joining month to today
     const dateRange = useMemo(() => {
         const end = new Date();
-        const start = new Date();
-        start.setDate(start.getDate() - 90);
+        let start;
+        if (profile?.createdAt) {
+            const joined = new Date(profile.createdAt);
+            start = new Date(joined.getFullYear(), joined.getMonth(), 1);
+        } else {
+            // Fallback: start of current month
+            const now = new Date();
+            start = new Date(now.getFullYear(), now.getMonth(), 1);
+        }
         return {
             startDate: formatDateIST(start),
             endDate: formatDateIST(end),
         };
-    }, []);
+    }, [profile]);
 
     // Fetch data
     const { stats, isLoading: statsLoading, mutate: mutateStats } = useDailyStats(
@@ -132,21 +142,28 @@ export default function DashboardPage() {
     useEffect(() => {
         const syncStats = async () => {
             if (status === 'authenticated' && !isSyncing) {
-                setIsSyncing(true);
-                try {
-                    await axios.get('/api/stats/sync');
-                    mutateStats();
-                } catch (error) {
-                    console.error('Auto-sync failed:', error);
-                    // Silently fail for auto-sync to avoid annoying alerts on every load
-                } finally {
-                    setIsSyncing(false);
-                }
+                console.log('Auto-syncing stats...');
+                handleSync(true); // true = silent mode
             }
         };
 
         syncStats();
     }, [status]); // Run when session status changes to authenticated
+
+    // Sync stats from external platforms
+    const handleSync = async (silent = false) => {
+        setIsSyncing(true);
+        try {
+            await axios.get('/api/stats/sync');
+            mutateStats();
+            if (!silent) alert('Stats synced successfully!');
+        } catch (error) {
+            console.error('Sync failed:', error);
+            if (!silent) alert('Failed to sync stats. Please check your platform handles.');
+        } finally {
+            setIsSyncing(false);
+        }
+    };
 
     // Handle logout
     const handleLogout = () => {
@@ -162,6 +179,12 @@ export default function DashboardPage() {
             const isFirstTime = existingIndex < 0;
             const existingGoal = existingIndex >= 0 ? updatedGoals[existingIndex] : {};
 
+            // Build goal history entry for this change
+            const historyEntry = {
+                effective_from: new Date().toISOString(),
+                daily_solve_target: (goalData.leetcode_target || 0) + (goalData.codeforces_target || 0),
+            };
+
             const newGoal = {
                 month: currentMonth,
                 ...existingGoal,
@@ -169,6 +192,11 @@ export default function DashboardPage() {
                 // Increment changes_count (but not on first-time setup)
                 changes_count: isFirstTime ? 0 : (existingGoal.changes_count || 0) + 1,
                 last_changed_at: new Date(),
+                // Append to goal history
+                goal_history: [
+                    ...(existingGoal.goal_history || []),
+                    historyEntry,
+                ],
             };
 
             if (existingIndex >= 0) {
@@ -262,6 +290,15 @@ export default function DashboardPage() {
                             </div>
 
                             <div className="flex items-center gap-3">
+                                <button
+                                    onClick={handleSync}
+                                    disabled={isSyncing}
+                                    className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-colors"
+                                    title="Sync Stats"
+                                >
+                                    <RefreshCw className={`w-5 h-5 ${isSyncing ? 'animate-spin' : ''}`} />
+                                </button>
+
                                 <Link
                                     href="/settings"
                                     className="btn-secondary flex items-center gap-2"
@@ -337,7 +374,7 @@ export default function DashboardPage() {
                             transition={{ delay: 0.1 }}
                             className="h-[350px]"
                         >
-                            <DailyQsCalendar stats={stats} dailyGoal={targets?.dailyGoal || 0} />
+                            <DailyQsCalendar stats={stats} dailyGoal={targets?.dailyGoal || 0} goalHistory={currentGoal?.goal_history || []} />
                         </motion.div>
 
                         {/* Box 2: Revision Tracker (Purple Calendar) */}
