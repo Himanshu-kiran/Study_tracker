@@ -36,7 +36,7 @@ const DailyStatSchema = new mongoose.Schema(
                 },
                 difficulty: {
                     type: String,
-                    enum: ['Easy', 'Medium', 'Hard', 'Div1', 'Div2', 'Div3', 'Div4', 'Unknown'],
+                    // enum: ['Easy', 'Medium', 'Hard', 'Div1', 'Div2', 'Div3', 'Div4', 'Unknown'],
                     default: 'Unknown',
                 },
                 is_starred: {
