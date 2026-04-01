@@ -101,8 +101,8 @@ export default function DashboardPage() {
         const dailyGoal = currentGoal.daily_solve_target || 0;
         const revisionGoal = currentGoal.revision_target || 0;
 
-        // CRITICAL: Calculate based on REMAINING DAYS, not full month
-        const practiceTarget = monthInfo.remainingDays * dailyGoal;
+        // Fixed monthly target: total problems expected for the full month
+        const practiceTarget = monthInfo.daysInMonth * dailyGoal;
 
         // Calculate problems solved this month
         const now = getISTDate();
@@ -138,18 +138,6 @@ export default function DashboardPage() {
         }
     }, [status, router]);
 
-    // Auto-sync stats on load
-    useEffect(() => {
-        const syncStats = async () => {
-            if (status === 'authenticated' && !isSyncing) {
-                console.log('Auto-syncing stats...');
-                handleSync(true); // true = silent mode
-            }
-        };
-
-        syncStats();
-    }, [status]); // Run when session status changes to authenticated
-
     // Sync stats from external platforms
     const handleSync = async (silent = false) => {
         setIsSyncing(true);
@@ -164,6 +152,15 @@ export default function DashboardPage() {
             setIsSyncing(false);
         }
     };
+
+    // Auto-sync stats on every page load (silent, no alert)
+    useEffect(() => {
+        if (status === 'authenticated' && !isSyncing) {
+            console.log('Auto-syncing stats on load...');
+            handleSync(true);
+        }
+    }, [status]); // triggers when auth resolves on load/reload
+
 
     // Handle logout
     const handleLogout = () => {
@@ -374,7 +371,7 @@ export default function DashboardPage() {
                             transition={{ delay: 0.1 }}
                             className="h-[350px]"
                         >
-                            <DailyQsCalendar stats={stats} dailyGoal={targets?.dailyGoal || 0} goalHistory={currentGoal?.goal_history || []} />
+                            <DailyQsCalendar stats={stats} dailyGoal={targets?.dailyGoal || 0} goalHistory={currentGoal?.goal_history || []} allGoals={goals || []} />
                         </motion.div>
 
                         {/* Box 2: Revision Tracker (Purple Calendar) */}
